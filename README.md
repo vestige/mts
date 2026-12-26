@@ -39,7 +39,7 @@
 - 完了条件を満たしたらIssueをCloseする。満たせない場合は未検証の項目と理由を残す。
 - 実軌道計算、地上局幾何学、通信成立条件は混同しない。デモであることを明示する。
 
-## 現在の実装（2026-12-25）
+## 現在の実装（2026-12-26）
 
 - 日本語のレスポンシブ企画ページ
 - Canvasによる模式的な地球・衛星軌道アニメーション
@@ -47,7 +47,6 @@
 - ドラッグ回転・ホイール拡大縮小
 - GitHub ActionsによるGitHub Pages公開
 
-**注意:** 現在の衛星位置・AOS/LOS・通信リンク・軌道表現は説明用の模擬データです。実運用の判断には使用できません。Cesium、GMAT、YAMCS、XREAL AURAは今後の検証対象です。
 
 ## コンセプト
 
@@ -76,8 +75,6 @@ http://localhost:8000/ にアクセスしてください。
 
 ## 将来の展望
 
-- CesiumJS + satellite.jsによる公開TLE表示
-- 地上局仰角を考慮したコンタクト予測
 - 観測フットプリントと時間軸の統合
 - Unity / Android XR / XREAL AURAのXR操作
 - GMAT・YAMCSとのデータ連携
@@ -85,3 +82,28 @@ http://localhost:8000/ にアクセスしてください。
 ## License
 
 MIT License（本リポジトリのソースコード）。外部データ・画像・SDKのライセンスはそれぞれの提供元に従います。
+
+## ISS実軌道デモ（#1・#2）
+
+ローカル起動後に [orbit.html](orbit.html) を開く。企画ページのCanvasは模式データ。別ページはCesiumJS 1.127.0（Natural Earth II）と satellite.js 6.0.1 をCDNから読み込むため、ネット接続とWebGLが必要。
+
+- [CelesTrak GP / ISS 25544](https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE) を2026-12-26 09:31:18 UTCに取得。epoch は2026-12-25 16:51:43 UTC。提供元の利用条件に従う。実運用には使わない。
+- 取得から24時間を再生する固定データ。自動更新なし。更新時は iss.json の取得UTCと2行を一緒に差し替える。取得失敗・検査不合格時は orbit.mjs 内の保存版を使用。epoch が7日より古い場合は警告する。
+- SGP4の位置を恒星時で地球固定座標に変換。日本での訓練例として東京中心部の概略位置（35.68°N, 139.76°E、高さ0 m）に仮想局を置く。地形・大気・無線条件は考慮しない。
+- 仰角が閾値以上の区間を10秒刻みで探索し境界を二分探索。10秒未満の短いパスは見落とし得る。
+
+### 2026-12-26 ローカル検証
+
+Node 24.2.0。再現は一時ディレクトリに依存を入れて実行する。
+
+```sh
+deps=$(mktemp -d)
+npm install --prefix "$deps" satellite.js@6.0.1
+NODE_PATH="$deps/node_modules" node test.mjs
+```
+
+- [Where the ISS at? の比較値](https://api.wheretheiss.at/v1/satellites/25544/positions?timestamps=1798277478,1798277538) と09:31:18、09:32:18 UTCで比較。北東へ移動し、緯度・経度差は各0.000002°未満、高度差は3 m未満。同じTLEによる計算比較で、実測精度の保証ではない。
+- 10°で4パス。全境界の仰角差0.001°未満、1秒刻みとの時刻差1 ms以内。開始前・中間・終了後の判定と30°での短縮を確認。
+- Chromeで[PC幅](docs/desktop.png)・[スマホ幅](docs/mobile.png)を確認。再生・停止、パス選択、60°で該当なし、不正なJSON内容で保存版への切り替えを確認。GitHub Pagesと実機は未確認。
+
+[XR訓練シナリオと応募用概要案（#4）](docs/xr.md)
