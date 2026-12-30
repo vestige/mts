@@ -40,22 +40,21 @@ async function init() {
   const link = line([],mint,2)
   const cart = ({xyz})=>new C.Cartesian3(xyz.x*1000,xyz.y*1000,xyz.z*1000)
   let time = start, mask, windows, paths = [], bucket, playing = false
-  let skyMode = false, updateSky
-  function switchView(sky) {
-    skyMode = sky
-    el('sky').hidden = !sky
-    el('earthPane').hidden = sky
-    el('globe').setAttribute('aria-current',!sky)
-    el('dome').setAttribute('aria-current',sky)
-    el('focus').textContent = sky?'通過の先頭へ':'ISSを中央に'
-    if(sky) updateSky ??= createSky(el('sky'),at,passes(at,start,endTime,0))
-    else { viewer.resize(); center() }
+  let view = 'globe', updateSky, speed = 30
+  const endTime = start+86400000
+  const modes = ['globe','dome','both']
+  function switchView(mode) {
+    if(!modes.includes(mode)) return
+    view = mode
+    el('sky').hidden = mode === 'globe'
+    el('earthPane').hidden = mode === 'dome'
+    el('views').classList.toggle('dual',mode === 'both')
+    for(const id of modes) el(id).setAttribute('aria-current',mode === id)
+    el('focus').textContent = mode === 'dome'?'通過の先頭へ':'ISSを中央に'
+    if(mode !== 'globe') updateSky ??= createSky(el('sky'),at,passes(at,start,endTime,0))
+    if(mode !== 'dome') { viewer.resize(); center() }
     render()
   }
-  const endTime = start+86400000
-  el('globe').onclick = ()=>switchView(false)
-  el('dome').onclick = ()=>switchView(true)
-  el('fine').oninput = e=>select(Number(e.target.value)*1000)
   function center() {
     const p = at(time)
     viewer.camera.setView({destination:C.Cartesian3.fromDegrees(p.lon,p.lat,16500000)})
@@ -82,7 +81,7 @@ async function init() {
   }
   function render() {
     const p = at(time), visible = p.el>=mask
-    if(skyMode) {
+    if(view !== 'globe') {
       const crossing = updateSky(time,p,mask,windows)
       if(crossing) {
         const fine = el('fine')
@@ -91,7 +90,7 @@ async function init() {
         fine.value = time/1000
       }
     }
-    if(!skyMode) {
+    if(view !== 'dome') {
       iss.position = cart(p)
       link.show = visible
       link.polyline.positions = [ground,cart(p)]
@@ -100,6 +99,7 @@ async function init() {
         drawPath()
       }
     }
+    el('next').disabled = !windows.some(w=>w.aos>time)
     el('range').value = (time-start)/1000
     el('utc').textContent = stamp(time)
     el('jst').textContent = stamp(time+32400000)+' JST'
@@ -111,12 +111,12 @@ async function init() {
   }
   function pause() {
     playing = false
-    el('play').textContent = '▶ 再生 ×30'
+    el('play').textContent = '▶ 再生'
   }
   function select(t) {
     pause()
     time = Math.max(start,Math.min(start+86400000,t))
-    if(!skyMode) center()
+    if(view !== 'dome') center()
     render()
   }
   function calculate(first) {
@@ -129,35 +129,65 @@ async function init() {
       const btn = document.createElement('button')
       const duration = Math.round((los-aos)/1000)
       btn.textContent = short(aos)+' → '+short(los)+' / '+Math.floor(duration/60)+'分'+duration%60+'秒'
-      btn.onclick = ()=>select((aos+los)/2)
+      btn.onclick = ()=>command('seek',(aos+los)/2)
       el('list').append(btn)
     })
     if(first && windows.length) el('list').firstChild.click()
     else select(time)
   }
-  el('mask').onchange = ()=>calculate(false)
-  el('range').oninput = e=>select(start+Number(e.target.value)*1000)
-  el('focus').onclick = ()=>skyMode?select(Number(el('fine').min)*1000):center()
-  el('play').onclick = ()=>{
-    if(playing) return pause()
-    if(time>=start+86400000) select(start)
-    playing = true
-    el('play').textContent = 'Ⅱ 停止'
-  }
   let last = performance.now()
-  setInterval(()=>{
+  function tick() {
     const now = performance.now()
     if(playing) {
-      time = Math.min(start+86400000,time+(now-last)*30)
+      time = Math.min(endTime,time+(now-last)*speed)
       render()
-      if(time>=start+86400000) pause()
+      if(time>=endTime) pause()
     }
     last = now
-  },100)
+  }
+
+  // Both screen controls and future voice commands use this single clock.
+  function command(action,value) {
+    switch(action) {
+      case 'view': return switchView(value)
+      case 'seek': if(Number.isFinite(value)) select(value); return
+      case 'next': {
+        const next = windows.find(w=>w.aos>time)
+        if(next) select((next.aos+next.los)/2)
+        return
+      }
+      case 'mask':
+        if(![5,10,20,30,60].includes(value)) return
+        el('mask').value = value+'°'
+        return calculate(false)
+      case 'speed':
+        if(![1,10,30,60].includes(value)) return
+        tick()
+        speed = value
+        el('speed').value = speed
+        return
+      case 'pause': tick(); return pause()
+      case 'play':
+        if(playing) return
+        if(time>=endTime) select(start)
+        last = performance.now()
+        playing = true
+        el('play').textContent = 'Ⅱ 停止'
+    }
+  }
+  for(const id of modes) el(id).onclick = ()=>command('view',id)
+  el('mask').onchange = e=>command('mask',parseInt(e.target.value))
+  el('speed').onchange = e=>command('speed',Number(e.target.value))
+  el('fine').oninput = e=>command('seek',Number(e.target.value)*1000)
+  el('range').oninput = e=>command('seek',start+Number(e.target.value)*1000)
+  el('focus').onclick = ()=>view === 'dome'?command('seek',Number(el('fine').min)*1000):center()
+  el('play').onclick = ()=>command(playing?'pause':'play')
+  el('next').onclick = ()=>command('next')
+  setInterval(tick,100)
   calculate(true)
-  if(location.hash==='#sky') {
+  if(['#sky','#both'].includes(location.hash)) {
     if(windows[1]) el('list').children[1].click()
-    switchView(true)
+    command('view',location.hash==='#both'?'both':'dome')
   }
 }
 init().catch(error=>{

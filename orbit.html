@@ -27,11 +27,22 @@ small{display:block;line-height:1.8;color:#acbfd3;margin-top:14px}
 #sky small span{white-space:nowrap}#sky input{width:100%}#sky small{margin:4px 0}
 .grid>div{min-width:0}
 @media(max-width:520px){main.wrap{width:94%}#sky{padding:10px}#chart{font-size:23px}#ends{font-size:12px}}
+#views.dual{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dual #earthPane{order:-1}
+.dual #earth{height:clamp(320px,38vw,540px)}
+.dual #chart{font-size:22px}
+.dual #ends{font-size:12px}
+main:has(.dual){width:min(1500px,96%)}
+#transport{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#transport button{flex:1}
+button:disabled{opacity:.5;cursor:default}
+@media(max-width:1100px){.grid:has(.dual){grid-template-columns:100%}}
+@media(max-width:680px){#views.dual{grid-template-columns:100%}.dual #earth{height:270px}header button{font-size:14px}}
 </style>
 <main class="wrap">
-<header><a href="./">← SPACE WINDOW XR</a><b>ISS / 25544　実TLE再生</b><div><button id="globe" aria-current="true">Earth View</button> <button id="dome">Sky View</button></div></header>
+<header><a href="./">← SPACE WINDOW XR</a><b>ISS / 25544　実TLE再生</b><div><button id="globe" aria-current="true">Earth View</button> <button id="dome">Sky View</button> <button id="both">同時表示</button></div></header>
 <div class="grid">
-<div>
+<div id="views">
 <div id="sky" hidden>
 <div class="row"><span id="crossing"></span><b id="remaining"></b></div>
 <svg id="chart" viewBox="0 0 560 540" role="img" aria-label="東京の模擬天球図。北が上、東が右、外周が地平線"></svg>
@@ -48,7 +59,8 @@ small{display:block;line-height:1.8;color:#acbfd3;margin-top:14px}
 <p id="utc">読み込み中…</p>
 <div id="jst"></div>
 <input type="range" id="range" aria-label="取得から24時間" min="0" max="86400" step="1" value="0">
-<div class="row"><button id="play">▶ 再生 ×30</button><button id="focus">ISSを中央に</button></div>
+<div id="transport"><button id="play">▶ 再生</button><select id="speed" aria-label="再生速度"><option value="1">1倍</option><option value="10">10倍</option><option value="30" selected>30倍</option><option value="60">60倍</option></select><button id="next">次のパス</button></div>
+<div class="row"><button id="focus">ISSを中央に</button></div>
 <p id="position"></p>
 <p id="angles"></p>
 <div class="row">東京の最低仰角<select id="mask" aria-label="最低仰角"><option>5°</option><option selected>10°</option><option>20°</option><option>30°</option><option>60°</option></select></div>
