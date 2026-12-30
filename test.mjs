@@ -24,3 +24,17 @@ for (const [i,{aos,los}] of list.entries()) {
 }
 const high = day(30)
 assert(high.length && high.every(h=>list.some(p=>p.aos<h.aos && p.los>h.los)))
+
+import {project, azimuthSpan, describePass, phase} from './sky.mjs'
+assert.deepEqual(project({az:0,el:0}),[280,60])
+assert.deepEqual(project({az:90,el:0}),[490,270])
+assert.equal(azimuthSpan([{az:5},{az:359},{az:350}]),15)
+const horizon = day(0).find(h=>h.aos<=list[1].aos && h.los>=list[1].los)
+const sky = describePass(at,horizon,list)
+assert.equal(sky.window.los-sky.window.aos,303819)
+assert.equal(sky.span.toFixed(1),'97.9')
+assert.equal(sky.peak.el.toFixed(2),'19.44')
+assert.equal(phase(sky.window,sky.window.aos-1000),'開始まで 0分01秒')
+assert.equal(phase(sky.window,sky.window.aos),'残り 5分04秒')
+assert.equal(phase(sky.window,sky.window.los),'通過終了')
+assert.equal(describePass(at,horizon,high).window,undefined)

@@ -1,3 +1,4 @@
+import {createSky} from './sky.mjs'
 import {model, snapshot, passes, station} from './orbit.mjs'
 const el = id => document.getElementById(id)
 const stamp = t => new Date(t).toISOString().slice(0,19).replace('T',' ')
@@ -39,6 +40,22 @@ async function init() {
   const link = line([],mint,2)
   const cart = ({xyz})=>new C.Cartesian3(xyz.x*1000,xyz.y*1000,xyz.z*1000)
   let time = start, mask, windows, paths = [], bucket, playing = false
+  let skyMode = false, updateSky
+  function switchView(sky) {
+    skyMode = sky
+    el('sky').hidden = !sky
+    el('earthPane').hidden = sky
+    el('globe').setAttribute('aria-current',!sky)
+    el('dome').setAttribute('aria-current',sky)
+    el('focus').textContent = sky?'通過の先頭へ':'ISSを中央に'
+    if(sky) updateSky ??= createSky(el('sky'),at,passes(at,start,endTime,0))
+    else { viewer.resize(); center() }
+    render()
+  }
+  const endTime = start+86400000
+  el('globe').onclick = ()=>switchView(false)
+  el('dome').onclick = ()=>switchView(true)
+  el('fine').oninput = e=>select(Number(e.target.value)*1000)
   function center() {
     const p = at(time)
     viewer.camera.setView({destination:C.Cartesian3.fromDegrees(p.lon,p.lat,16500000)})
@@ -65,12 +82,23 @@ async function init() {
   }
   function render() {
     const p = at(time), visible = p.el>=mask
-    iss.position = cart(p)
-    link.show = visible
-    link.polyline.positions = [ground,cart(p)]
-    if(bucket!==Math.floor(time/30000)) {
-      bucket = Math.floor(time/30000)
-      drawPath()
+    if(skyMode) {
+      const crossing = updateSky(time,p,mask,windows)
+      if(crossing) {
+        const fine = el('fine')
+        fine.min = Math.max(start/1000, Math.floor(crossing.aos/1000)-60)
+        fine.max = Math.min(endTime/1000, Math.ceil(crossing.los/1000)+60)
+        fine.value = time/1000
+      }
+    }
+    if(!skyMode) {
+      iss.position = cart(p)
+      link.show = visible
+      link.polyline.positions = [ground,cart(p)]
+      if(bucket!==Math.floor(time/30000)) {
+        bucket = Math.floor(time/30000)
+        drawPath()
+      }
     }
     el('range').value = (time-start)/1000
     el('utc').textContent = stamp(time)
@@ -88,7 +116,7 @@ async function init() {
   function select(t) {
     pause()
     time = Math.max(start,Math.min(start+86400000,t))
-    center()
+    if(!skyMode) center()
     render()
   }
   function calculate(first) {
@@ -109,7 +137,7 @@ async function init() {
   }
   el('mask').onchange = ()=>calculate(false)
   el('range').oninput = e=>select(start+Number(e.target.value)*1000)
-  el('focus').onclick = center
+  el('focus').onclick = ()=>skyMode?select(Number(el('fine').min)*1000):center()
   el('play').onclick = ()=>{
     if(playing) return pause()
     if(time>=start+86400000) select(start)
@@ -127,6 +155,10 @@ async function init() {
     last = now
   },100)
   calculate(true)
+  if(location.hash==='#sky') {
+    if(windows[1]) el('list').children[1].click()
+    switchView(true)
+  }
 }
 init().catch(error=>{
   el('utc').textContent = '表示できません'
