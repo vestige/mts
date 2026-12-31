@@ -43,6 +43,11 @@ export function phase(window,time) {
   return '残り '+duration(window.los-time)
 }
 
+export function horizonAt(horizons,time) {
+  return horizons.find(h=>time>=h.aos-60000 && time<=h.los+60000)
+      || horizons.find(h=>h.aos>time) || horizons.at(-1)
+}
+
 export function createSky(root,at,horizons) {
   const get = id=>root.querySelector('#'+id)
   let current, threshold, pass
@@ -72,8 +77,7 @@ export function createSky(root,at,horizons) {
   }
   return (time,p,mask,windows)=>{
     // Keep the same horizon crossing when the elevation filter excludes it.
-    const next = horizons.find(h=>time>=h.aos-60000 && time<=h.los+60000)
-      || horizons.find(h=>h.aos>time) || horizons.at(-1)
+    const next = horizonAt(horizons,time)
     if(!next) {
       get('crossing').textContent = '地平線を超える通過がありません'
       get('fine').disabled = true

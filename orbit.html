@@ -38,9 +38,31 @@ main:has(.dual){width:min(1500px,96%)}
 button:disabled{opacity:.5;cursor:default}
 @media(max-width:1100px){.grid:has(.dual){grid-template-columns:100%}}
 @media(max-width:680px){#views.dual{grid-template-columns:100%}.dual #earth{height:270px}header button{font-size:14px}}
+#voice{margin-bottom:16px;background:#0d2036;border-radius:14px;padding:14px 18px;font-size:14px}
+#controls{margin:0;padding:0;border:0;min-width:0}
+#request{flex:1;min-width:130px;border:1px solid #35546d;border-radius:8px;background:#071221;color:white;padding:10px}
+#voice small{margin:6px 0}
+#voice summary{cursor:pointer;color:#80d4ed}
+#voiceStatus{color:#66ebc9;overflow-wrap:anywhere}
+#mic[aria-pressed=true]{color:#ffb3a7;border-color:currentColor}
+@media(max-width:680px){#request{font-size:16px;flex-basis:100%}}
 </style>
 <main class="wrap">
 <header><a href="./">← SPACE WINDOW XR</a><b>ISS / 25544　実TLE再生</b><div><button id="globe" aria-current="true">Earth View</button> <button id="dome">Sky View</button> <button id="both">同時表示</button></div></header>
+<form id="voice" autocomplete="off">
+<fieldset id="controls" disabled>
+<div class="row">
+<input id="request" aria-label="日本語コマンド" placeholder="例：最大仰角は？" maxlength="100" required>
+<button id="send" type="submit">実行</button>
+<button id="mic" type="button" aria-pressed="false">マイクで話す</button>
+<label><input type="checkbox" id="read"> 読み上げ</label>
+<button id="stopSpeech" type="button" hidden>読み上げ停止</button>
+</div>
+<small>音声認識や読み上げでは、ブラウザの提供元などに音声・文章が送信される場合があります。このアプリは録音を保存しません。</small>
+<div class="row"><span id="voiceStatus" role="status">入力またはマイクで操作できます。</span>
+<details><summary>コマンド例</summary>次のパスを表示して ／ どの方向？ ／ 空の表示にして ／ 10倍速で再生 ／ あと何分？ ／ 停止 ／ 最低仰角を30度にして ／ 地球に戻して ／ 同時表示</details></div>
+</fieldset>
+</form>
 <div class="grid">
 <div id="views">
 <div id="sky" hidden>

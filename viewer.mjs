@@ -1,3 +1,4 @@
+import {bindVoice, respond} from './voice.mjs'
 import {createSky} from './sky.mjs'
 import {model, snapshot, passes, station} from './orbit.mjs'
 const el = id => document.getElementById(id)
@@ -42,6 +43,7 @@ async function init() {
   let time = start, mask, windows, paths = [], bucket, playing = false
   let view = 'globe', updateSky, speed = 30
   const endTime = start+86400000
+  const horizons = passes(at,start,endTime,0)
   const modes = ['globe','dome','both']
   function switchView(mode) {
     if(!modes.includes(mode)) return
@@ -51,7 +53,7 @@ async function init() {
     el('views').classList.toggle('dual',mode === 'both')
     for(const id of modes) el(id).setAttribute('aria-current',mode === id)
     el('focus').textContent = mode === 'dome'?'通過の先頭へ':'ISSを中央に'
-    if(mode !== 'globe') updateSky ??= createSky(el('sky'),at,passes(at,start,endTime,0))
+    if(mode !== 'globe') updateSky ??= createSky(el('sky'),at,horizons)
     if(mode !== 'dome') { viewer.resize(); center() }
     render()
   }
@@ -146,7 +148,7 @@ async function init() {
     last = now
   }
 
-  // Both screen controls and future voice commands use this single clock.
+  // Both screen controls and voice commands use this single clock.
   function command(action,value) {
     switch(action) {
       case 'view': return switchView(value)
@@ -185,6 +187,7 @@ async function init() {
   el('next').onclick = ()=>command('next')
   setInterval(tick,100)
   calculate(true)
+  bindVoice(text=>respond(text,{time,at,horizons,windows,command}))
   if(['#sky','#both'].includes(location.hash)) {
     if(windows[1]) el('list').children[1].click()
     command('view',location.hash==='#both'?'both':'dome')
